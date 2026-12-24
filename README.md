@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=forgotTheAwait&bg_color=1e1e2e&color=cdd6f4&title_color=cba6f7&line=cba6f7&point=f5e0dc&area=true&area_color=cba6f7&hide_border=true" />
+  <img src="./profile/activity.svg" alt="Contribution activity graph" />
 </p>
 
 ---
