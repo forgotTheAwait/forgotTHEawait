@@ -40,34 +40,44 @@ def fetch(login, token):
     return result["data"]["user"]
 
 
-def card(title, rows):
+FONT = "ui-monospace, SFMono-Regular, Consolas, Menlo, monospace"
+
+
+def card(command, body, width=350, height=190):
+    """Draw a terminal window with a shell command as its heading."""
+    dots = "".join(
+        f'<circle cx="{18 + i * 16}" cy="16" r="5" fill="{c}"/>'
+        for i, c in enumerate(("#f38ba8", "#f9e2af", "#a6e3a1"))
+    )
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="350" height="180" '
-        'font-family="Segoe UI, Ubuntu, sans-serif" font-size="14">'
-        '<rect width="350" height="180" rx="8" fill="#1e1e2e"/>'
-        f'<text x="20" y="32" fill="#cba6f7" font-size="17" font-weight="bold">{title}</text>'
-        f"{rows}</svg>"
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" font-family="{FONT}" font-size="13">'
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10" '
+        'fill="#1e1e2e" stroke="#313244"/>'
+        f'{dots}<path d="M1 32H{width - 1}" stroke="#313244"/>'
+        f'<text x="20" y="57" fill="#cba6f7"><tspan fill="#a6e3a1">$ </tspan>{command}</text>'
+        f"{body}</svg>"
     )
 
 
-def text(x, y, value, anchor="start"):
-    return f'<text x="{x}" y="{y}" fill="#cdd6f4" text-anchor="{anchor}">{escape(str(value))}</text>'
+def text(x, y, value, anchor="start", color="#cdd6f4"):
+    return f'<text x="{x}" y="{y}" fill="{color}" text-anchor="{anchor}">{escape(str(value))}</text>'
 
 
 def stats_card(user):
     repos = user["repositories"]
     items = [
-        ("Contributions (last year)",
+        ("Contributions (1 year)",
          user["contributionsCollection"]["contributionCalendar"]["totalContributions"]),
         ("Public repositories", repos["totalCount"]),
         ("Stars earned", sum(r["stargazerCount"] for r in repos["nodes"])),
         ("Followers", user["followers"]["totalCount"]),
     ]
     rows = "".join(
-        text(20, 65 + i * 30, label) + text(330, 65 + i * 30, value, "end")
+        text(20, 88 + i * 27, label) + text(330, 88 + i * 27, value, "end", "#f9e2af")
         for i, (label, value) in enumerate(items)
     )
-    return card("GitHub Stats", rows)
+    return card("git stats", rows)
 
 
 def languages_card(user):
@@ -80,39 +90,33 @@ def languages_card(user):
 
     total = sum(sizes.values())
     top = sorted(sizes, key=sizes.get, reverse=True)[:5]
-    rows = "" if top else text(20, 65, "No code yet")
+    rows = "" if top else text(20, 88, "No code yet")
     for i, name in enumerate(top):
-        y = 60 + i * 24
+        y = 86 + i * 22
         share = sizes[name] / total
         rows += text(20, y, name)
-        rows += f'<rect x="130" y="{y - 9}" width="{150 * share:.1f}" height="8" rx="4" fill="{colors[name]}"/>'
+        filled = max(1, round(share * 16))
+        for block in range(16):
+            fill = colors[name] if block < filled else "#313244"
+            rows += f'<rect x="{135 + block * 9}" y="{y - 10}" width="7" height="11" fill="{fill}"/>'
         rows += text(330, y, f"{share:.0%}", "end")
-    return card("Top Languages", rows)
+    return card("du --languages", rows)
 
 
 def activity_card(user):
     weeks = user["contributionsCollection"]["contributionCalendar"]["weeks"]
     days = [day for week in weeks for day in week["contributionDays"]][-31:]
     peak = max([d["contributionCount"] for d in days] + [1])
-    step = 640 / max(len(days) - 1, 1)
-    points = [
-        (30 + i * step, 160 - 100 * d["contributionCount"] / peak)
-        for i, d in enumerate(days)
-    ]
-    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-    shapes = f'<polygon points="30,160 {line} {points[-1][0]:.1f},160" fill="#cba6f7" opacity="0.2"/>'
-    shapes += f'<polyline points="{line}" fill="none" stroke="#cba6f7" stroke-width="2"/>'
-    shapes += "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="#f5e0dc"/>' for x, y in points)
-    shapes += text(30, 185, days[0]["date"])
-    shapes += text(670, 185, days[-1]["date"], "end")
-    shapes += text(670, 32, f"busiest day: {max(d['contributionCount'] for d in days)}", "end")
-    return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="200" '
-        'font-family="Segoe UI, Ubuntu, sans-serif" font-size="13">'
-        '<rect width="700" height="200" rx="8" fill="#1e1e2e"/>'
-        '<text x="30" y="32" fill="#cba6f7" font-size="17" font-weight="bold">Last 31 Days</text>'
-        f"{shapes}</svg>"
-    )
+    bars = text(680, 57, f"busiest day: {peak if any(d['contributionCount'] for d in days) else 0}", "end")
+    for i, day in enumerate(days):
+        count = day["contributionCount"]
+        height = max(3, 90 * count / peak)
+        color = "#cba6f7" if count else "#313244"
+        bars += (f'<rect x="{20 + i * 660 / len(days):.1f}" y="{170 - height:.1f}" '
+                 f'width="15" height="{height:.1f}" rx="2" fill="{color}"/>')
+    bars += text(20, 190, days[0]["date"], color="#7f849c")
+    bars += text(680, 190, days[-1]["date"], "end", "#7f849c")
+    return card("git log --since='31 days ago'", bars, width=700, height=205)
 
 
 def main():
